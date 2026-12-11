@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스레드 자동게시 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE work, calm
+   IDEA a quiet desk sheet: numbers and two charts first, everything else behind one box
+   PICTURE daily bookings stacked by status, beside first-line type bars
+   COLOUR white or near-black ground, grey ink, one amber accent, red only for failures
+   TYPE Noto Sans KR 700 + 400
+   LAYOUT 4 figures in a row; daily chart | type bars; manage box. Phone = one column */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111111);--ink:light-dark(#18181b,#f4f4f5);--ink2:light-dark(#71717a,#a1a1aa);--line:light-dark(#e9e9eb,#27272a);--soft:light-dark(#f6f6f7,#1a1a1c);
+--acc:light-dark(#e8950c,#f5ad25);--accSoft:light-dark(#fdf1dc,#3a2a0e);--accInk:light-dark(#8a5800,#f5c15c);--quiet:light-dark(#d4d4d8,#3f3f46);--red:light-dark(#d64532,#ef6a55)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,"Malgun Gothic",sans-serif;overflow-x:clip;padding:28px max(16px,3vw)}
+button,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:24px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0}
+.meta{color:var(--ink2);font-size:13px;overflow-wrap:anywhere}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fig{padding:18px 20px 20px}
+.fig+.fig{border-left:1px solid var(--line)}
+.fig .l{font-size:13px;color:var(--ink2)}
+.fig .v{font-size:clamp(26px,3vw,36px);font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:8px 0 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig .v.acc{color:var(--accInk)}
+.fig .s{font-size:13px;color:var(--ink2)}
+.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;margin-top:32px}
+h2{font-size:15px;font-weight:700;margin:0}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin-bottom:14px}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.chart{position:relative;height:220px}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12px "Noto Sans KR",system-ui,sans-serif;fill:var(--ink2)}
+.rows{display:flex;flex-direction:column;gap:10px}
+.r{display:grid;grid-template-columns:48px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px}
+.r .t{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.r .t b{display:block;height:100%;background:var(--ink);border-radius:5px}
+.r.top1 .t b{background:var(--acc)}
+.r .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.empty{height:100%;min-height:140px;display:grid;place-items:center;text-align:center;color:var(--ink2);font-size:13px;background:var(--soft);border-radius:10px;padding:16px}
+.box{margin-top:40px;border:1px solid var(--line);border-radius:12px}
+.box button{display:flex;width:100%;align-items:center;gap:12px;padding:16px 20px;background:none;border:0;cursor:pointer;text-align:left}
+.box button+button{border-top:1px solid var(--line)}
+.box button:hover{background:var(--soft)}
+.box button:focus-visible,.x:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.box .k{font-weight:700;font-size:15px}
+.box .d{color:var(--ink2);font-size:13px;flex:1}
+.box .go{color:var(--ink2)}
+.box .d+span{margin-left:auto}
+.tag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--accSoft);color:var(--accInk);white-space:nowrap}
+.tag.bad{background:light-dark(#fbe1dc,#42201a);color:var(--red)}
+.tag.g{background:var(--soft);color:var(--ink2)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:5}
+.ov.on{display:flex}
+.pn{background:var(--bg);border:1px solid var(--line);border-radius:14px;width:min(860px,100%);max-height:88vh;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.ph h3{margin:0;font-size:16px}
+.x{width:36px;height:36px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:20px;color:var(--ink2)}
+.x:hover{background:var(--soft)}
+.pb{padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.pb>*{flex:none}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:none;border-radius:8px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+textarea{width:100%;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:10px 12px;font-size:16px;line-height:1.6;resize:vertical}
+textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.ed{min-height:380px;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.btn{min-height:38px;padding:0 14px;border:1px solid var(--ink);border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:none;color:var(--ink);border-color:var(--line);font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.nt{padding:10px 0;border-top:1px solid var(--line)}
+.nt .m{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink2)}
+.nt .tx{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt .rs{margin-top:2px;font-size:13px;color:var(--ink2)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--ink2);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:860px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}.grid{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(max-width:600px){.box .d{display:none}.ov{padding:0}.pn{max-height:100%;height:100%;border-radius:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>스레드 자동게시</h1><div class="meta" id="meta">불러오는 중</div></div>
+  <section class="figs" id="figs"></section>
+
+  <div class="grid">
+    <section>
+      <div class="hd"><h2>일별 예약·게시</h2><div class="legend"><span><i style="background:var(--ink)"></i>게시됨</span><span><i style="background:var(--acc)"></i>예약됨</span><span><i style="background:var(--red)"></i>실패</span></div></div>
+      <div class="chart" id="cd"></div>
+    </section>
+    <section>
+      <div class="hd"><h2>첫 줄 유형</h2><span class="meta" id="tyMeta"></span></div>
+      <div class="rows" id="ty"></div>
+    </section>
+  </div>
+
+  <nav class="box" aria-label="관리">
+    <button type="button" data-p="notes"><span class="k">코멘트·레퍼런스</span><span class="d">AI에게 남길 말. 다음 실행 때 파일에 반영됨</span><span id="bNotes"></span><span class="go">›</span></button>
+    <button type="button" data-p="files"><span class="k">파일</span><span class="d">내스타일 · 소재 · 레퍼런스 · 글쓰기규칙</span><span id="bFiles"></span><span class="go">›</span></button>
+    <button type="button" data-p="log"><span class="k">기록·초안</span><span class="d">예약·게시한 글 전체와 가장 최근 초안</span><span id="bLog"></span><span class="go">›</span></button>
+  </nav>
+  <p class="meta" style="margin-top:14px">기준 원본은 작업 폴더의 파일임. 여기서 고친 것은 다음 실행 때 반영되고, 실행이 끝나면 이 화면이 갱신됨.</p>
+</div>
+
+<div class="ov" id="ov"><div class="pn" role="dialog" aria-modal="true" aria-labelledby="pt"><div class="ph"><h3 id="pt"></h3><button class="x" id="px" type="button" aria-label="닫기">×</button></div><div class="pb" id="pb"></div></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=t=>t?new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
+const FILES=[['내스타일.md','주제·독자·말투'],['소재.md','쓸 사실과 출처'],['레퍼런스.md','참고할 글'],['글쓰기규칙.md','지킬 것·검사 기준']];
+const TYPES=['금지','꿀팁','감탄','공유','화제','역설','경험'];
+const data=window.Acora&&window.Acora.data;
+let ROWS=[],panel=null,cur='내스타일.md',ntype='코멘트',dirty=false,warned=false;
+
+const rows=k=>ROWS.filter(r=>r.kind===k);
+const file=n=>rows('file').find(r=>r.name===n);
+const draft=()=>rows('file').filter(r=>String(r.name).startsWith('초안/')).sort((a,b)=>a.name<b.name?1:-1)[0];
+function table(md){const ls=String(md||'').split('\n').filter(l=>/^\s*\|/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));return ls.filter(c=>!c.every(x=>/^:?-{2,}:?$/.test(x)||x==='')).slice(1)}
+const posts=()=>table(file('게시기록.md')?.content).map(r=>({at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||''}));
+const stOf=s=>/^게시/.test(s)?'done':/^예약/.test(s)?'booked':/^실패/.test(s)?'fail':'';
+const tag=s=>`<span class="tag${/^실패|보류/.test(s)?' bad':/대기/.test(s)?'':' g'}">${esc(s||'–')}</span>`;
+
+function figs(){
+  const p=posts(),meta=rows('meta')[0];
+  const now=new Date(),wk=new Date(now-6*864e5).toISOString().slice(0,10);
+  const week=p.filter(r=>r.at.slice(0,10)>=wk&&/^(예약|게시)/.test(r.st)).length;
+  const fail=p.filter(r=>stOf(r.st)==='fail').length;
+  const wait=rows('file').filter(r=>r.edited).length+rows('note').filter(r=>r.status==='대기').length;
+  const src=table(file('소재.md')?.content),left=src.filter(r=>!r[3]).length;
+  const F=[
+    ['다음 예약',meta?.next||'없음',meta?'마지막 실행 '+when(meta.lastRun):'아직 실행 전',1],
+    ['최근 7일 예약·게시',week,fail?'전체 실패 '+fail+'건':'실패 없음'],
+    ['반영 대기',wait,wait?'다음 실행 때 반영':'모두 반영됨',wait>0],
+    ['남은 소재',src.length?left:'–',src.length?'전체 '+src.length+'개 중':'첫 실행 때 채워짐']
+  ];
+  $('figs').innerHTML=F.map(f=>`<div class="fig"><div class="l">${esc(f[0])}</div><div class="v${f[3]?' acc':''}">${esc(f[1])}</div><div class="s">${esc(f[2])}</div></div>`).join('');
+  $('meta').textContent=meta?.folder||'workflow를 한 번 실행하면 채워짐';
+}
+
+function nice(m){const st=m<=5?1:m<=10?2:5;const t=[];for(let v=0;v<=m+st-1;v+=st)t.push(v);if(t[t.length-1]<m)t.push(t[t.length-1]+st);return t}
+function drawDaily(){
+  const el=$('cd'),p=posts();
+  if(!p.length){el.innerHTML='<div class="empty">예약한 글이 생기면 날짜별로 쌓임</div>';return}
+  const days=[...new Set(p.map(r=>r.at.slice(0,10)).filter(Boolean))].sort().slice(-14);
+  const D=days.map(d=>{const o={d,done:0,booked:0,fail:0};p.filter(r=>r.at.startsWith(d)).forEach(r=>{const k=stOf(r.st);if(k)o[k]++});return o});
+  const W=el.clientWidth,H=el.clientHeight,L=24,R=4,T=8,B=24;
+  const tk=nice(Math.max(1,...D.map(o=>o.done+o.booked+o.fail))),top=tk[tk.length-1];
+  const bw=(W-L-R)/D.length,y=v=>T+(H-T-B)*(1-v/top),h=v=>(H-T-B)*v/top,every=Math.ceil(D.length/(W<520?4:7));
+  let s=tk.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('');
+  D.forEach((o,i)=>{const w=Math.min(28,bw*.55),x=L+bw*i+(bw-w)/2;let b=0;
+    [['done','var(--ink)'],['booked','var(--acc)'],['fail','var(--red)']].forEach(([k,c])=>{if(!o[k])return;s+=`<rect x="${x}" y="${y(b+o[k])+1}" width="${w}" height="${Math.max(1,h(o[k])-2)}" rx="3" fill="${c}"><title>${o.d} ${k==='done'?'게시됨':k==='booked'?'예약됨':'실패'} ${o[k]}</title></rect>`;b+=o[k]});
+    if(i%every===0||i===D.length-1){const p2=o.d.split('-');s+=`<text x="${x+w/2}" y="${H-4}" text-anchor="middle">${+p2[1]}/${+p2[2]}</text>`}});
+  el.innerHTML=`<svg>${s}</svg>`;
+}
+
+function types(){
+  const p=posts().filter(r=>/^(예약|게시)/.test(r.st));
+  if(!p.length){$('ty').innerHTML='<div class="empty">글이 쌓이면 유형이 고르게 섞였는지 보임</div>';$('tyMeta').textContent='';return}
+  const c=TYPES.map(t=>[t,p.filter(r=>r.type===t).length]).filter(x=>x[1]||x[0]!=='경험');
+  const mx=Math.max(1,...c.map(x=>x[1]));
+  $('ty').innerHTML=c.map(([t,n])=>`<div class="r${n===mx?' top1':''}"><span>${t}</span><span class="t"><b style="width:${n/mx*100}%"></b></span><span class="n">${n}</span></div>`).join('');
+  $('tyMeta').textContent='글 '+p.length+'개';
+}
+
+function badges(){
+  const nw=rows('note').filter(r=>r.status==='대기').length,fe=rows('file').filter(r=>r.edited).length,fl=posts().filter(r=>stOf(r.st)==='fail').length;
+  $('bNotes').innerHTML=nw?`<span class="tag">대기 ${nw}</span>`:'';
+  $('bFiles').innerHTML=fe?`<span class="tag">수정함 ${fe}</span>`:'';
+  $('bLog').innerHTML=fl?`<span class="tag bad">실패 ${fl}</span>`:'';
+}
+
+function open(p){panel=p;dirty=false;warned=false;$('ov').classList.add('on');drawPanel();$('px').focus()}
+function close(){if(dirty&&!warned){warned=true;const h=$('edHint');if(h)h.textContent='저장하지 않은 수정이 있음. 한 번 더 닫으면 버려짐';return}panel=null;dirty=false;$('ov').classList.remove('on')}
+$('px').onclick=close;$('ov').onclick=e=>{if(e.target===$('ov'))close()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&panel)close()});
+document.querySelectorAll('.box button').forEach(b=>b.onclick=()=>open(b.dataset.p));
+
+function drawPanel(){
+  const pb=$('pb');
+  if(panel==='notes'){
+    $('pt').textContent='코멘트·레퍼런스';
+    const n=rows('note').slice().sort((a,b)=>(b.createdAt||'')<(a.createdAt||'')?-1:1);
+    pb.innerHTML=`<div class="seg" role="group" aria-label="종류"><button type="button" id="tC" aria-pressed="${ntype==='코멘트'}">코멘트</button><button type="button" id="tR" aria-pressed="${ntype==='레퍼런스'}">레퍼런스</button></div>
+      <textarea id="nT" rows="3" placeholder="${ntype==='코멘트'?'예: 첫 줄을 더 짧게. 존댓말은 쓰지 말 것':'참고할 Threads 글 주소나 본문, 좋은 점 한 줄'}"></textarea>
+      <div class="bar"><span class="meta" id="nH">${ntype==='코멘트'?'말투·주제·소재에 관한 말은 내스타일.md·소재.md에 반영됨':'레퍼런스.md에 "내가 추가"로 들어감'}</span><button class="btn" id="nA" type="button">남기기</button></div>
+      <div>${n.length?n.map(r=>`<div class="nt"><div class="m">${tag(r.status)}<span>${esc(r.type)}</span><span>${when(r.createdAt)}</span></div><div class="tx">${esc(r.text)}</div>${r.result?`<div class="rs">${esc(r.result)}</div>`:''}</div>`).join(''):'<div class="empty">남긴 말이 없음</div>'}</div>`;
+    $('tC').onclick=()=>{ntype='코멘트';drawPanel()};$('tR').onclick=()=>{ntype='레퍼런스';drawPanel()};
+    $('nT').oninput=()=>{dirty=!!$('nT').value.trim()};
+    $('nA').onclick=async()=>{const t=$('nT').value.trim();if(!t)return;if(!data){$('nH').textContent='Acora에 저장된 대시보드에서만 남길 수 있음';return}
+      $('nA').disabled=true;try{await data.add({kind:'note',type:ntype,text:t,createdAt:new Date().toISOString(),status:'대기',result:''});dirty=false}catch(e){$('nH').textContent='남기기 실패: '+e.message;$('nA').disabled=false}};
+  }else if(panel==='files'){
+    $('pt').textContent='파일';
+    const r=file(cur);
+    pb.innerHTML=`<div class="seg" role="group" aria-label="파일">${FILES.map(([n,d])=>`<button type="button" data-n="${n}" aria-pressed="${n===cur}" title="${d}">${n.replace('.md','')}${file(n)?.edited?' <span class="tag">수정</span>':''}</button>`).join('')}</div>
+      <div class="bar"><span class="meta">${esc(FILES.find(f=>f[0]===cur)[1])}</span><span class="meta">${!r?'':r.edited?'<span class="tag">반영 대기</span> 저장 '+when(r.editedAt):'파일과 같음 · '+when(r.syncedAt)}</span></div>
+      <textarea class="ed" id="eT" spellcheck="false" aria-label="${cur} 내용" ${!r||!data?'readonly':''}>${esc(r?.content||'')}</textarea>
+      <div class="bar"><span class="meta" id="edHint">${!r?'workflow를 한 번 실행하면 내용이 들어옴':!data?'Acora에 저장된 대시보드에서만 고칠 수 있음':'저장하면 다음 실행 때 폴더의 파일에 반영됨'}</span><span style="display:flex;gap:8px"><button class="btn ghost" id="eU" type="button" ${r?.edited?'':'disabled'}>되돌리기</button><button class="btn" id="eS" type="button" disabled>저장</button></span></div>`;
+    pb.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{if(dirty&&!warned){warned=true;$('edHint').textContent='저장하지 않은 수정이 있음. 한 번 더 누르면 버려짐';return}cur=b.dataset.n;dirty=false;warned=false;drawPanel()});
+    $('eT').oninput=()=>{dirty=true;warned=false;$('eS').disabled=false};
+    $('eS').onclick=async()=>{if(!r||!data)return;const pt={content:$('eT').value,edited:true,editedAt:new Date().toISOString()};if(!r.edited)pt.orig=r.content;$('eS').disabled=true;try{await data.update(r._id,pt);dirty=false}catch(e){$('edHint').textContent='저장 실패: '+e.message;$('eS').disabled=false}};
+    $('eU').onclick=async()=>{if(!r?.edited||!data)return;try{await data.update(r._id,{content:r.orig??r.content,edited:false,editedAt:null});dirty=false}catch(e){$('edHint').textContent='되돌리기 실패: '+e.message}};
+  }else if(panel==='log'){
+    $('pt').textContent='기록·초안';
+    const p=posts().slice().reverse(),d=draft();
+    pb.innerHTML=`<h2>예약·게시한 글</h2>${p.length?`<div class="scroll"><table><thead><tr><th>예약 일시</th><th>첫 줄</th><th>유형</th><th>소재</th><th>상태</th></tr></thead><tbody>${p.map(r=>`<tr><td class="nw">${esc(r.at)}</td><td>${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.line)}</a>`:esc(r.line)}</td><td class="nw">${esc(r.type)}</td><td>${esc(r.src)}</td><td>${tag(r.st)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">아직 예약한 글이 없음</div>'}
+      <h2 style="margin-top:12px">가장 최근 초안 ${d?`<span class="meta">${esc(d.name)}</span>`:''}</h2>
+      <textarea class="ed" readonly aria-label="최근 초안">${esc(d?.content||'아직 초안이 없음')}</textarea>`;
+  }
+}
+
+function render(){figs();drawDaily();types();badges();if(panel&&!dirty)drawPanel()}
+const ro=new ResizeObserver(()=>drawDaily());ro.observe($('cd'));
+if(data){data.get().then(r=>{ROWS=r||[];render()}).catch(()=>render());data.onChange(r=>{ROWS=r||[];render()})}else render();
+}
+</script>
+</body>
+</html>
