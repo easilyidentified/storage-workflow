@@ -46,6 +46,14 @@ svg text{font:12px "Noto Sans KR",system-ui,sans-serif;fill:var(--ink2)}
 .r .t b{display:block;height:100%;background:var(--ink);border-radius:5px}
 .r.top1 .t b{background:var(--acc)}
 .r .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.best{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+.best h3{font-size:13px;font-weight:500;color:var(--ink2);margin:0 0 6px}
+.best ol{list-style:none;margin:0;padding:0}
+.best li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.best .bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.best .bl a{color:inherit}
+.best .bm{font-size:12px;color:var(--ink2);white-space:nowrap}
+.best .bv{font-weight:700;font-variant-numeric:tabular-nums;min-width:2.5em;text-align:right}
 .empty{height:100%;min-height:140px;display:grid;place-items:center;text-align:center;color:var(--ink2);font-size:13px;background:var(--soft);border-radius:10px;padding:16px}
 .box{margin-top:40px;border:1px solid var(--line);border-radius:12px}
 .box button{display:flex;width:100%;align-items:center;gap:12px;padding:16px 20px;background:none;border:0;cursor:pointer;text-align:left}
@@ -87,7 +95,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;font-weight:500;color:var(--ink2);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:860px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}.grid{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(max-width:860px){.best{grid-template-columns:minmax(0,1fr);gap:20px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}.grid{grid-template-columns:minmax(0,1fr);gap:32px}}
 @media(max-width:600px){.box .d{display:none}.ov{padding:0}.pn{max-height:100%;height:100%;border-radius:0}}
 </style>
 </head>
@@ -102,15 +110,20 @@ td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
       <div class="chart" id="cd"></div>
     </section>
     <section>
-      <div class="hd"><h2>첫 줄 유형</h2><span class="meta" id="tyMeta"></span></div>
+      <div class="hd"><h2 id="tyT">첫 줄 유형</h2><span class="meta" id="tyMeta"></span></div>
       <div class="rows" id="ty"></div>
     </section>
   </div>
 
+  <section style="margin-top:32px">
+    <div class="hd"><h2>잘된 글 · 안된 글</h2><span class="meta">좋아요 기준</span></div>
+    <div class="best" id="best"></div>
+  </section>
+
   <nav class="box" aria-label="관리">
     <button type="button" data-p="notes"><span class="k">코멘트·레퍼런스</span><span class="d">AI에게 남길 말. 다음 실행 때 파일에 반영됨</span><span id="bNotes"></span><span class="go">›</span></button>
     <button type="button" data-p="files"><span class="k">파일</span><span class="d">내스타일 · 게시설정 · 소재 · 레퍼런스 · 글쓰기규칙</span><span id="bFiles"></span><span class="go">›</span></button>
-    <button type="button" data-p="log"><span class="k">기록·초안</span><span class="d">예약·게시한 글 전체와 가장 최근 초안</span><span id="bLog"></span><span class="go">›</span></button>
+    <button type="button" data-p="log"><span class="k">기록·분석·초안</span><span class="d">예약·게시한 글과 성과, 분석 기록, 가장 최근 초안</span><span id="bLog"></span><span class="go">›</span></button>
   </nav>
   <p class="meta" style="margin-top:14px">기준 원본은 작업 폴더의 파일임. 여기서 고친 것은 다음 실행 때 반영되고, 실행이 끝나면 이 화면이 갱신됨.</p>
 </div>
@@ -131,7 +144,12 @@ const rows=k=>ROWS.filter(r=>r.kind===k);
 const file=n=>rows('file').find(r=>r.name===n);
 const draft=()=>rows('file').filter(r=>String(r.name).startsWith('초안/')).sort((a,b)=>a.name<b.name?1:-1)[0];
 function table(md){const ls=String(md||'').split('\n').filter(l=>/^\s*\|/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));return ls.filter(c=>!c.every(x=>/^:?-{2,}:?$/.test(x)||x==='')).slice(1)}
-const posts=()=>table(file('게시기록.md')?.content).map(r=>({at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||''}));
+const num=v=>{const n=parseInt(String(v||'').replace(/[^\d]/g,''),10);return isNaN(n)?null:n};
+// 예약 시각이 지났는데 아직 "예약됨"이면 게시된 것으로 보고 표시만 바꿈 (파일은 성과 수집 때 갱신됨)
+const posts=()=>table(file('게시기록.md')?.content).map(r=>{const o={at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||'',like:num(r[6]),rep:num(r[7]),got:r[8]||''};
+  const t=new Date(o.at.replace(' ','T'));if(/^예약/.test(o.st)&&!isNaN(t)&&t<new Date())o.st='게시됨(추정)';return o});
+const med=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length?(s.length%2?s[m]:(s[m-1]+s[m])/2):null};
+const scored=()=>posts().filter(r=>r.like!=null);
 const stOf=s=>/^게시/.test(s)?'done':/^예약/.test(s)?'booked':/^실패/.test(s)?'fail':'';
 const tag=s=>`<span class="tag${/^실패|보류/.test(s)?' bad':/대기/.test(s)?'':' g'}">${esc(s||'–')}</span>`;
 
@@ -140,12 +158,12 @@ function figs(){
   const now=new Date(),wk=new Date(now-6*864e5).toISOString().slice(0,10);
   const week=p.filter(r=>r.at.slice(0,10)>=wk&&/^(예약|게시)/.test(r.st)).length;
   const fail=p.filter(r=>stOf(r.st)==='fail').length;
-  const wait=rows('file').filter(r=>r.edited).length+rows('note').filter(r=>r.status==='대기').length;
   const src=table(file('소재.md')?.content),left=src.filter(r=>!r[3]).length;
+  const sc=scored().slice(-14),m=med(sc.map(r=>r.like)),last=sc.map(r=>r.got).filter(Boolean).sort().pop();
   const F=[
     ['다음 예약',meta?.next||'없음',meta?'마지막 실행 '+when(meta.lastRun):'아직 실행 전',1],
     ['최근 7일 예약·게시',week,fail?'전체 실패 '+fail+'건':'실패 없음'],
-    ['반영 대기',wait,wait?'다음 실행 때 반영':'모두 반영됨',wait>0],
+    ['좋아요 중앙값',m==null?'–':m,m==null?'성과를 모으면 채워짐':'최근 글 '+sc.length+'개'+(last?' · '+last+' 수집':'')],
     ['남은 소재',src.length?left:'–',src.length?'전체 '+src.length+'개 중':'첫 실행 때 채워짐']
   ];
   $('figs').innerHTML=F.map(f=>`<div class="fig"><div class="l">${esc(f[0])}</div><div class="v${f[3]?' acc':''}">${esc(f[1])}</div><div class="s">${esc(f[2])}</div></div>`).join('');
@@ -169,12 +187,30 @@ function drawDaily(){
 }
 
 function types(){
+  const sc=scored();
+  if(sc.length){
+    // 성과가 있으면 유형별 좋아요 중앙값, 없으면 유형별 글 수
+    const c=TYPES.map(t=>{const a=sc.filter(r=>r.type===t).map(r=>r.like);return [t,med(a),a.length]}).filter(x=>x[2]);
+    const mx=Math.max(1,...c.map(x=>x[1]));
+    $('tyT').textContent='첫 줄 유형별 좋아요';$('tyMeta').textContent='중앙값 · 글 '+sc.length+'개';
+    $('ty').innerHTML=c.sort((a,b)=>b[1]-a[1]).map(([t,v,n])=>`<div class="r${v===mx?' top1':''}"><span>${t}</span><span class="t"><b style="width:${v/mx*100}%"></b></span><span class="n" title="글 ${n}개">${v}</span></div>`).join('');
+    return;
+  }
   const p=posts().filter(r=>/^(예약|게시)/.test(r.st));
+  $('tyT').textContent='첫 줄 유형';
   if(!p.length){$('ty').innerHTML='<div class="empty">글이 쌓이면 유형이 고르게 섞였는지 보임</div>';$('tyMeta').textContent='';return}
   const c=TYPES.map(t=>[t,p.filter(r=>r.type===t).length]).filter(x=>x[1]||x[0]!=='경험');
   const mx=Math.max(1,...c.map(x=>x[1]));
   $('ty').innerHTML=c.map(([t,n])=>`<div class="r${n===mx?' top1':''}"><span>${t}</span><span class="t"><b style="width:${n/mx*100}%"></b></span><span class="n">${n}</span></div>`).join('');
-  $('tyMeta').textContent='글 '+p.length+'개';
+  $('tyMeta').textContent='글 '+p.length+'개 · 성과를 모으면 좋아요로 바뀜';
+}
+
+function best(){
+  const sc=scored();
+  if(sc.length<4){$('best').innerHTML='<div class="empty" style="grid-column:1/-1">성과를 모은 글이 4개 이상이면 잘된 글과 안된 글이 보임</div>';return}
+  const s=sc.slice().sort((a,b)=>b.like-a.like),k=Math.min(3,s.length>>1);
+  const li=r=>`<li><span class="bl">${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.line)}</a>`:esc(r.line)}</span><span class="bm">${esc(r.type)} · ${esc(r.at.slice(5,10))}</span><span class="bv">${r.like}</span></li>`;
+  $('best').innerHTML=`<div><h3>잘된 글</h3><ol>${s.slice(0,k).map(li).join('')}</ol></div><div><h3>안된 글</h3><ol>${s.slice(-k).reverse().map(li).join('')}</ol></div>`;
 }
 
 function badges(){
@@ -215,15 +251,17 @@ function drawPanel(){
     $('eS').onclick=async()=>{if(!r||!data)return;const pt={content:$('eT').value,edited:true,editedAt:new Date().toISOString()};if(!r.edited)pt.orig=r.content;$('eS').disabled=true;try{await data.update(r._id,pt);dirty=false}catch(e){$('edHint').textContent='저장 실패: '+e.message;$('eS').disabled=false}};
     $('eU').onclick=async()=>{if(!r?.edited||!data)return;try{await data.update(r._id,{content:r.orig??r.content,edited:false,editedAt:null});dirty=false}catch(e){$('edHint').textContent='되돌리기 실패: '+e.message}};
   }else if(panel==='log'){
-    $('pt').textContent='기록·초안';
-    const p=posts().slice().reverse(),d=draft();
-    pb.innerHTML=`<h2>예약·게시한 글</h2>${p.length?`<div class="scroll"><table><thead><tr><th>예약 일시</th><th>첫 줄</th><th>유형</th><th>소재</th><th>상태</th></tr></thead><tbody>${p.map(r=>`<tr><td class="nw">${esc(r.at)}</td><td>${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.line)}</a>`:esc(r.line)}</td><td class="nw">${esc(r.type)}</td><td>${esc(r.src)}</td><td>${tag(r.st)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">아직 예약한 글이 없음</div>'}
+    $('pt').textContent='기록·분석·초안';
+    const p=posts().slice().reverse(),d=draft(),fb=file('피드백.md');
+    pb.innerHTML=`<h2>예약·게시한 글</h2>${p.length?`<div class="scroll"><table><thead><tr><th>예약 일시</th><th>첫 줄</th><th>유형</th><th>상태</th><th>좋아요</th><th>답글</th></tr></thead><tbody>${p.map(r=>`<tr><td class="nw">${esc(r.at)}</td><td>${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.line)}</a>`:esc(r.line)}</td><td class="nw">${esc(r.type)}</td><td>${tag(r.st)}</td><td class="nw">${r.like??'–'}</td><td class="nw">${r.rep??'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">아직 예약한 글이 없음</div>'}
+      <h2 style="margin-top:12px">분석 기록 <span class="meta">피드백.md</span></h2>
+      <textarea class="ed" readonly aria-label="분석 기록" style="min-height:200px">${esc(fb?.content||'아직 분석 전. 게시된 글이 쌓이면 일주일에 한 번 분석함')}</textarea>
       <h2 style="margin-top:12px">가장 최근 초안 ${d?`<span class="meta">${esc(d.name)}</span>`:''}</h2>
       <textarea class="ed" readonly aria-label="최근 초안">${esc(d?.content||'아직 초안이 없음')}</textarea>`;
   }
 }
 
-function render(){figs();drawDaily();types();badges();if(panel&&!dirty)drawPanel()}
+function render(){figs();drawDaily();types();best();badges();if(panel&&!dirty)drawPanel()}
 const ro=new ResizeObserver(()=>drawDaily());ro.observe($('cd'));
 if(data){data.get().then(r=>{ROWS=r||[];render()}).catch(()=>render());data.onChange(r=>{ROWS=r||[];render()})}else render();
 }
