@@ -157,7 +157,7 @@ const rows=k=>ROWS.filter(r=>r.kind===k);
 const file=n=>rows('file').find(r=>r.name===n);
 const draft=()=>rows('file').filter(r=>String(r.name).startsWith('초안/')).sort((a,b)=>a.name<b.name?1:-1)[0];
 function table(md){const ls=String(md||'').split('\n').filter(l=>/^\s*\|/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));return ls.filter(c=>!c.every(x=>/^:?-{2,}:?$/.test(x)||x==='')).slice(1)}
-const num=v=>{const n=parseInt(String(v||'').replace(/[^\d]/g,''),10);return isNaN(n)?null:n};
+const num=v=>{const m=String(v||'').replace(/,/g,'').match(/(\d+(?:\.\d+)?)\s*([KkMm]?)/);return m?Math.round(m[1]*({k:1e3,m:1e6}[m[2].toLowerCase()]||1)):null};
 // 예약 시각이 지났는데 아직 "예약됨"이면 게시된 것으로 보고 표시만 바꿈 (파일은 성과 수집 때 갱신됨)
 const posts=()=>table(file('게시기록.md')?.content).map(r=>{const o={at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||'',view:num(r[6]),like:num(r[7]),rep:num(r[8]),got:r[9]||''};
   const t=new Date(o.at.replace(' ','T'));if(/^예약/.test(o.st)&&!isNaN(t)&&t<new Date())o.st='게시됨(추정)';return o});
