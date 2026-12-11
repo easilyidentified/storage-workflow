@@ -46,6 +46,8 @@ svg text{font:12px "Noto Sans KR",system-ui,sans-serif;fill:var(--ink2)}
 .r .t b{display:block;height:100%;background:var(--ink);border-radius:5px}
 .r.top1 .t b{background:var(--acc)}
 .r .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chart.sm{height:170px}
 .best{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
 .best h3{font-size:13px;font-weight:500;color:var(--ink2);margin:0 0 6px}
 .best ol{list-style:none;margin:0;padding:0}
@@ -95,7 +97,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;font-weight:500;color:var(--ink2);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:860px){.best{grid-template-columns:minmax(0,1fr);gap:20px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}.grid{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(max-width:860px){.grid.two{grid-template-columns:minmax(0,1fr)}.best{grid-template-columns:minmax(0,1fr);gap:20px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--line)}.grid{grid-template-columns:minmax(0,1fr);gap:32px}}
 @media(max-width:600px){.box .d{display:none}.ov{padding:0}.pn{max-height:100%;height:100%;border-radius:0}}
 </style>
 </head>
@@ -112,6 +114,17 @@ td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
     <section>
       <div class="hd"><h2 id="tyT">첫 줄 유형</h2><span class="meta" id="tyMeta"></span></div>
       <div class="rows" id="ty"></div>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section>
+      <div class="hd"><h2>누적 조회</h2><span class="meta" id="cvMeta"></span></div>
+      <div class="chart sm" id="cv"></div>
+    </section>
+    <section>
+      <div class="hd"><h2>누적 좋아요</h2><span class="meta" id="clMeta"></span></div>
+      <div class="chart sm" id="cl"></div>
     </section>
   </div>
 
@@ -146,7 +159,7 @@ const draft=()=>rows('file').filter(r=>String(r.name).startsWith('초안/')).sor
 function table(md){const ls=String(md||'').split('\n').filter(l=>/^\s*\|/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));return ls.filter(c=>!c.every(x=>/^:?-{2,}:?$/.test(x)||x==='')).slice(1)}
 const num=v=>{const n=parseInt(String(v||'').replace(/[^\d]/g,''),10);return isNaN(n)?null:n};
 // 예약 시각이 지났는데 아직 "예약됨"이면 게시된 것으로 보고 표시만 바꿈 (파일은 성과 수집 때 갱신됨)
-const posts=()=>table(file('게시기록.md')?.content).map(r=>{const o={at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||'',like:num(r[6]),rep:num(r[7]),got:r[8]||''};
+const posts=()=>table(file('게시기록.md')?.content).map(r=>{const o={at:r[0]||'',line:r[1]||'',type:r[2]||'',src:r[3]||'',st:r[4]||'',url:r[5]||'',view:num(r[6]),like:num(r[7]),rep:num(r[8]),got:r[9]||''};
   const t=new Date(o.at.replace(' ','T'));if(/^예약/.test(o.st)&&!isNaN(t)&&t<new Date())o.st='게시됨(추정)';return o});
 const med=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length?(s.length%2?s[m]:(s[m-1]+s[m])/2):null};
 const scored=()=>posts().filter(r=>r.like!=null);
@@ -184,6 +197,23 @@ function drawDaily(){
     [['done','var(--ink)'],['booked','var(--acc)'],['fail','var(--red)']].forEach(([k,c])=>{if(!o[k])return;s+=`<rect x="${x}" y="${y(b+o[k])+1}" width="${w}" height="${Math.max(1,h(o[k])-2)}" rx="3" fill="${c}"><title>${o.d} ${k==='done'?'게시됨':k==='booked'?'예약됨':'실패'} ${o[k]}</title></rect>`;b+=o[k]});
     if(i%every===0||i===D.length-1){const p2=o.d.split('-');s+=`<text x="${x+w/2}" y="${H-4}" text-anchor="middle">${+p2[1]}/${+p2[2]}</text>`}});
   el.innerHTML=`<svg>${s}</svg>`;
+}
+
+// 글마다 최신 수치를 게시일 순으로 더한 값 (계정 전체 추이가 아님)
+function drawCum(id,k){
+  const el=$(id),mt=$(id+'Meta'),p=posts().filter(r=>r[k]!=null&&r.at).sort((a,b)=>a.at<b.at?-1:1);
+  if(p.length<2){el.innerHTML='<div class="empty">성과를 모은 글이 2개 이상이면 그려짐</div>';mt.textContent='';return}
+  let c=0;const D=p.map(r=>({d:r.at.slice(0,10),v:(c+=r[k]),r}));
+  const col=k==='view'?'var(--ink)':'var(--acc)';
+  const W=el.clientWidth,H=el.clientHeight,L=44,R=8,T=12,B=22,tk=nice(Math.max(1,c)),mx=tk[tk.length-1];
+  const x=i=>L+(W-L-R)*i/(D.length-1),y=v=>T+(H-T-B)*(1-v/mx),every=Math.ceil(D.length/(W<420?3:5));
+  const pts=D.map((o,i)=>x(i).toFixed(1)+','+y(o.v).toFixed(1));
+  let s=[0,mx/2,mx].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v).toLocaleString('ko-KR')}</text>`).join('');
+  s+=`<path d="M${pts.join('L')}L${x(D.length-1)},${y(0)}L${x(0)},${y(0)}Z" fill="${col}" opacity=".12"/><polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+  s+=D.map((o,i)=>(i%every===0&&D.length-1-i>=every/2)||i===D.length-1?`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${+o.d.slice(5,7)}/${+o.d.slice(8,10)}</text>`:'').join('');
+  s+=D.map((o,i)=>`<circle cx="${x(i)}" cy="${y(o.v)}" r="7" fill="transparent"><title>${esc(o.r.at)} +${o.r[k]} (누적 ${o.v})\n${esc(o.r.line)}</title></circle>`).join('');
+  el.innerHTML=`<svg>${s}</svg>`;
+  mt.textContent=c.toLocaleString('ko-KR')+' · 글 '+p.length+'개';
 }
 
 function types(){
@@ -253,7 +283,7 @@ function drawPanel(){
   }else if(panel==='log'){
     $('pt').textContent='기록·분석·초안';
     const p=posts().slice().reverse(),d=draft(),fb=file('피드백.md');
-    pb.innerHTML=`<h2>예약·게시한 글</h2>${p.length?`<div class="scroll"><table><thead><tr><th>예약 일시</th><th>첫 줄</th><th>유형</th><th>상태</th><th>좋아요</th><th>답글</th></tr></thead><tbody>${p.map(r=>`<tr><td class="nw">${esc(r.at)}</td><td>${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.line)}</a>`:esc(r.line)}</td><td class="nw">${esc(r.type)}</td><td>${tag(r.st)}</td><td class="nw">${r.like??'–'}</td><td class="nw">${r.rep??'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">아직 예약한 글이 없음</div>'}
+    pb.innerHTML=`<h2>예약·게시한 글</h2>${p.length?`<div class="scroll"><table><thead><tr><th>예약 일시</th><th>첫 줄</th><th>유형</th><th>상태</th><th>조회</th><th>좋아요</th><th>답글</th></tr></thead><tbody>${p.map(r=>`<tr><td class="nw">${esc(r.at)}</td><td>${/^https?:/.test(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.line)}</a>`:esc(r.line)}</td><td class="nw">${esc(r.type)}</td><td>${tag(r.st)}</td><td class="nw">${r.view??'–'}</td><td class="nw">${r.like??'–'}</td><td class="nw">${r.rep??'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">아직 예약한 글이 없음</div>'}
       <h2 style="margin-top:12px">분석 기록 <span class="meta">피드백.md</span></h2>
       <textarea class="ed" readonly aria-label="분석 기록" style="min-height:200px">${esc(fb?.content||'아직 분석 전. 게시된 글이 쌓이면 일주일에 한 번 분석함')}</textarea>
       <h2 style="margin-top:12px">가장 최근 초안 ${d?`<span class="meta">${esc(d.name)}</span>`:''}</h2>
@@ -261,8 +291,9 @@ function drawPanel(){
   }
 }
 
-function render(){figs();drawDaily();types();best();badges();if(panel&&!dirty)drawPanel()}
-const ro=new ResizeObserver(()=>drawDaily());ro.observe($('cd'));
+const cums=()=>{drawCum('cv','view');drawCum('cl','like')};
+function render(){figs();drawDaily();cums();types();best();badges();if(panel&&!dirty)drawPanel()}
+const ro=new ResizeObserver(()=>{drawDaily();cums()});ro.observe($('cd'));ro.observe($('cv'));ro.observe($('cl'));
 if(data){data.get().then(r=>{ROWS=r||[];render()}).catch(()=>render());data.onChange(r=>{ROWS=r||[];render()})}else render();
 }
 </script>
