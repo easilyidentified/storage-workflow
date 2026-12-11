@@ -296,6 +296,7 @@ function drawPanel(){
     const hint={'대기':'누르면 다음 실행 시작 때 적용됨','승인':'다음 실행 시작 때 적용됨'}[u.status]||'';
     const btn={'대기':'<button class="btn" id="uA" type="button">다음 실행에 적용</button>','승인':'<button class="btn ghost" id="uA" type="button">취소</button>'}[u.status]||'';
     pb.innerHTML=`<div class="bar"><span><b>${esc(u.message||'')}</b> <span class="meta">${esc((u.date||'').slice(0,10))}</span></span>${tag(u.status)}</div>
+      ${(u.notes||[]).length?`<h2>바뀐 내용</h2><ul>${u.notes.map(n=>`<li>${esc(n.text)} <span class="meta">${esc((n.date||'').slice(0,10))}</span></li>`).join('')}</ul>`:''}
       ${li('교체')?`<h2>바뀌는 파일</h2><ul>${li('교체')}</ul>`:''}
       ${li('새판')?`<h2>내가 고친 적 있는 파일</h2><p class="meta">덮어쓰지 않고 옆에 &lt;이름&gt;.새판.md로 받음. 비교해서 직접 고르셈</p><ul>${li('새판')}</ul>`:''}
       <p class="meta">내스타일 · 게시설정 · 소재 · 레퍼런스 · 게시기록 · 피드백은 건드리지 않음</p>
