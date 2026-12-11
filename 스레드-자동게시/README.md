@@ -4,6 +4,14 @@
 게시 방식·시각·개수는 게시설정.md에 있음. 처음 실행 때 함께 정함.
 이 폴더는 agent 작업 폴더 아래 `스레드-자동게시`에 있음. 위치를 바꾸려면 agent의 작업 폴더를 바꿈.
 
+## 쓰기 전에 (한 번만)
+
+1. Acora: 왼쪽 아래 내 이름 옆 … → 설정 → AI 엔진 → Claude 줄의 [Claude in Chrome] 스위치를 켬. 기본은 꺼져 있고, 꺼져 있으면 Chrome에 확장을 깔아도 Acora에서 쓸 수 없음
+2. Chrome: https://claude.ai/chrome 에서 Claude 확장을 깔고, Acora와 같은 Claude 계정으로 로그인
+3. 같은 Chrome에서 https://www.threads.com 에 내 계정으로 로그인
+
+게시 방식을 `초안만`으로 쓰면 예약은 하지 않지만, 성과 모으기에는 여전히 Chrome이 필요함.
+
 ## 무엇이 어디에
 
 | 파일 | 들어 있는 것 | 누가 고치나 |
