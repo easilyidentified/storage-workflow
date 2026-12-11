@@ -59,6 +59,8 @@ svg text{font:12px "Noto Sans KR",system-ui,sans-serif;fill:var(--ink2)}
 .empty{height:100%;min-height:140px;display:grid;place-items:center;text-align:center;color:var(--ink2);font-size:13px;background:var(--soft);border-radius:10px;padding:16px}
 .box{margin-top:40px;border:1px solid var(--line);border-radius:12px}
 .box button{display:flex;width:100%;align-items:center;gap:12px;padding:16px 20px;background:none;border:0;cursor:pointer;text-align:left}
+.box button[hidden]{display:none}
+.pb ul{margin:-6px 0 0;padding-left:20px;line-height:1.7}.pb p{margin:0}
 .box button+button{border-top:1px solid var(--line)}
 .box button:hover{background:var(--soft)}
 .box button:focus-visible,.x:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -136,6 +138,7 @@ td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
   <nav class="box" aria-label="관리">
     <button type="button" data-p="notes"><span class="k">코멘트·레퍼런스</span><span class="d">AI에게 남길 말. 다음 실행 때 파일에 반영됨</span><span id="bNotes"></span><span class="go">›</span></button>
     <button type="button" data-p="files"><span class="k">파일</span><span class="d">내스타일 · 게시설정 · 소재 · 레퍼런스 · 글쓰기규칙</span><span id="bFiles"></span><span class="go">›</span></button>
+    <button type="button" data-p="upd" id="uB" hidden><span class="k">업데이트</span><span class="d" id="uD"></span><span id="bUpd"></span><span class="go">›</span></button>
     <button type="button" data-p="log"><span class="k">기록·분석·초안</span><span class="d">예약·게시한 글과 성과, 분석 기록, 가장 최근 초안</span><span id="bLog"></span><span class="go">›</span></button>
   </nav>
   <p class="meta" style="margin-top:14px">기준 원본은 작업 폴더의 파일임. 여기서 고친 것은 다음 실행 때 반영되고, 실행이 끝나면 이 화면이 갱신됨.</p>
@@ -154,6 +157,7 @@ const data=window.Acora&&window.Acora.data;
 let ROWS=[],panel=null,cur='내스타일.md',ntype='코멘트',dirty=false,warned=false;
 
 const rows=k=>ROWS.filter(r=>r.kind===k);
+const upd=()=>rows('update')[0];
 const file=n=>rows('file').find(r=>r.name===n);
 const draft=()=>rows('file').filter(r=>String(r.name).startsWith('초안/')).sort((a,b)=>a.name<b.name?1:-1)[0];
 function table(md){const ls=String(md||'').split('\n').filter(l=>/^\s*\|/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));return ls.filter(c=>!c.every(x=>/^:?-{2,}:?$/.test(x)||x==='')).slice(1)}
@@ -247,6 +251,10 @@ function badges(){
   const nw=rows('note').filter(r=>r.status==='대기').length,fe=rows('file').filter(r=>r.edited).length,fl=posts().filter(r=>stOf(r.st)==='fail').length;
   $('bNotes').innerHTML=nw?`<span class="tag">대기 ${nw}</span>`:'';
   $('bFiles').innerHTML=fe?`<span class="tag">수정함 ${fe}</span>`:'';
+  // 업데이트 줄: 새 버전이 있거나 적용 결과가 있을 때만 보임
+  const u=upd(),UL={'대기':'새 버전','승인':'다음 실행에 적용','적용됨':'적용됨'};
+  $('uB').hidden=!u;
+  if(u){$('uD').textContent=(u.message||'')+(u.date?' · '+u.date.slice(0,10):'');$('bUpd').innerHTML=`<span class="tag${u.status==='대기'?' bad':''}">${esc(UL[u.status]||u.status)}</span>`}
   $('bLog').innerHTML=fl?`<span class="tag bad">실패 ${fl}</span>`:'';
 }
 
@@ -280,6 +288,22 @@ function drawPanel(){
     $('eT').oninput=()=>{dirty=true;warned=false;$('eS').disabled=false};
     $('eS').onclick=async()=>{if(!r||!data)return;const pt={content:$('eT').value,edited:true,editedAt:new Date().toISOString()};if(!r.edited)pt.orig=r.content;$('eS').disabled=true;try{await data.update(r._id,pt);dirty=false}catch(e){$('edHint').textContent='저장 실패: '+e.message;$('eS').disabled=false}};
     $('eU').onclick=async()=>{if(!r?.edited||!data)return;try{await data.update(r._id,{content:r.orig??r.content,edited:false,editedAt:null});dirty=false}catch(e){$('edHint').textContent='되돌리기 실패: '+e.message}};
+  }else if(panel==='upd'){
+    $('pt').textContent='업데이트';
+    const u=upd();
+    if(!u){pb.innerHTML='<div class="empty">새 버전 없음</div>';return}
+    const fl=u.files||[],li=h=>fl.filter(x=>x.how===h).map(x=>`<li>${esc(x.name)}</li>`).join('');
+    const hint={'대기':'누르면 다음 실행 시작 때 적용됨','승인':'다음 실행 시작 때 적용됨'}[u.status]||'';
+    const btn={'대기':'<button class="btn" id="uA" type="button">다음 실행에 적용</button>','승인':'<button class="btn ghost" id="uA" type="button">취소</button>'}[u.status]||'';
+    pb.innerHTML=`<div class="bar"><span><b>${esc(u.message||'')}</b> <span class="meta">${esc((u.date||'').slice(0,10))}</span></span>${tag(u.status)}</div>
+      ${li('교체')?`<h2>바뀌는 파일</h2><ul>${li('교체')}</ul>`:''}
+      ${li('새판')?`<h2>내가 고친 적 있는 파일</h2><p class="meta">덮어쓰지 않고 옆에 &lt;이름&gt;.새판.md로 받음. 비교해서 직접 고르셈</p><ul>${li('새판')}</ul>`:''}
+      <p class="meta">내스타일 · 게시설정 · 소재 · 레퍼런스 · 게시기록 · 피드백은 건드리지 않음</p>
+      ${u.result?`<p class="meta">적용 결과: ${esc(u.result)}</p>`:''}
+      <div class="bar"><span class="meta" id="uH">${hint}</span>${btn}</div>`;
+    const a=$('uA');
+    if(a)a.onclick=async()=>{if(!data){$('uH').textContent='Acora에 저장된 대시보드에서만 누를 수 있음';return}
+      a.disabled=true;try{await data.update(u._id,{status:u.status==='대기'?'승인':'대기'})}catch(e){$('uH').textContent='실패: '+e.message;a.disabled=false}};
   }else if(panel==='log'){
     $('pt').textContent='기록·분석·초안';
     const p=posts().slice().reverse(),d=draft(),fb=file('피드백.md');
